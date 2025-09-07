@@ -1,0 +1,468 @@
+import { Image } from "expo-image";
+import { useRouter } from "expo-router";
+import {
+  StyleSheet,
+  View,
+  TouchableOpacity,
+  Text,
+  TextInput,
+  Alert,
+} from "react-native";
+import AnimatedGlow from "react-native-animated-glow";
+import { rainbow } from "@/effects/rainbow";
+import { intelligence } from "@/effects/intelligence";
+import { useImage } from "../contexts/ImageContext";
+import { useEffect, useCallback, useState } from "react";
+import { useFocusEffect } from "@react-navigation/native";
+import {
+  ExpoSpeechRecognitionModule,
+  useSpeechRecognitionEvent,
+} from "expo-speech-recognition";
+
+export default function Picture() {
+  const router = useRouter();
+  const { base64 } = useImage();
+  const [showInput, setShowInput] = useState(false);
+  const [inputText, setInputText] = useState("");
+  const [isListening, setIsListening] = useState(false);
+  const [hasStarted, setHasStarted] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+  const [editedImage, setEditedImage] = useState<string | null>(null);
+
+  const startSpeechRecognition = async () => {
+    try {
+      console.log("🎙️ Requesting speech recognition permissions...");
+      const result =
+        await ExpoSpeechRecognitionModule.requestPermissionsAsync();
+      if (!result.granted) {
+        console.log(
+          "❌ Speech recognition permissions not granted, showing text input"
+        );
+        setShowInput(true);
+        return;
+      }
+
+      console.log("✅ Permissions granted, starting speech recognition...");
+      ExpoSpeechRecognitionModule.start({
+        lang: "en-US",
+        interimResults: true,
+        continuous: false,
+        addsPunctuation: true,
+        contextualStrings: [
+          "style",
+          "filter",
+          "effect",
+          "color",
+          "brightness",
+          "contrast",
+          "vintage",
+          "modern",
+          "artistic",
+          "sepia",
+          "black and white",
+          "blur",
+          "sharp",
+          "warm",
+          "cool",
+          "saturated",
+          "desaturated",
+        ],
+      });
+    } catch (error) {
+      console.error(
+        "❌ Failed to start speech recognition, falling back to text input:",
+        error
+      );
+      setShowInput(true);
+    }
+  };
+
+  const handleScreenTap = () => {
+    if (!hasStarted && !showInput && !isEditing && (base64 || editedImage)) {
+      setHasStarted(true);
+      startSpeechRecognition();
+    }
+  };
+
+  const handleSubmit = () => {
+    if (inputText.trim()) {
+      handleImageStyleRequest(inputText.trim());
+      setInputText("");
+      setShowInput(false);
+      setHasStarted(false);
+    }
+  };
+
+  const showTextInput = () => {
+    setIsListening(false);
+    setShowInput(true);
+  };
+
+  // Cleanup when screen loses focus
+  useFocusEffect(
+    useCallback(() => {
+      console.log("🔍 useFocusEffect triggered, base64:", !!base64);
+
+      // Reset state when screen comes into focus
+      setShowInput(false);
+      setInputText("");
+      setIsListening(false);
+      setHasStarted(false);
+
+      // Cleanup function when screen loses focus
+      return () => {
+        console.log("🧹 Cleaning up speech recognition and input state");
+        ExpoSpeechRecognitionModule.abort();
+        setShowInput(false);
+        setInputText("");
+        setIsListening(false);
+        setHasStarted(false);
+      };
+    }, [base64])
+  );
+
+  // Handle speech recognition events
+  useSpeechRecognitionEvent("start", () => {
+    console.log("🎤 Listening for your response...");
+    setIsListening(true);
+  });
+
+  useSpeechRecognitionEvent("result", (event) => {
+    const currentTranscript = event.results[0]?.transcript || "";
+
+    // Process the final result when user finishes speaking
+    if (event.isFinal && currentTranscript.trim()) {
+      console.log("User wants the image to look like:", currentTranscript);
+      handleImageStyleRequest(currentTranscript.trim());
+      setIsListening(false);
+      setHasStarted(false);
+    }
+  });
+
+  useSpeechRecognitionEvent("end", () => {
+    console.log("Speech recognition ended");
+    setIsListening(false);
+  });
+
+  useSpeechRecognitionEvent("error", (event) => {
+    console.log("Speech recognition error:", event.error, event.message);
+    setIsListening(false);
+    // Show text input as fallback on error
+    setShowInput(true);
+  });
+
+  const handleImageStyleRequest = async (styleDescription: string) => {
+    console.log("Processing image style request:", styleDescription);
+
+    setIsEditing(true);
+
+    try {
+      const response = await fetch(
+        "https://image-rating.jparkrr.workers.dev/edit",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${process.env.EXPO_PUBLIC_SHARED_SECRET}`,
+          },
+          body: JSON.stringify({
+            image: base64?.replace("data:image/jpeg;base64,", "") || "",
+            prompt: styleDescription,
+          }),
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      const result = await response.json();
+
+      if (result.editedImage) {
+        // Add data URL prefix if not present
+        const editedImageData = result.editedImage.startsWith("data:")
+          ? result.editedImage
+          : `data:image/jpeg;base64,${result.editedImage}`;
+
+        setEditedImage(editedImageData);
+      } else {
+        throw new Error("No edited image received");
+      }
+    } catch (error) {
+      console.error("Error editing image:", error);
+      Alert.alert(
+        "Edit Failed",
+        "Sorry, there was an error editing your image. Please try again.",
+        [{ text: "OK" }]
+      );
+    } finally {
+      setIsEditing(false);
+    }
+  };
+
+  // Redirect to index if no image is available
+  useEffect(() => {
+    if (!base64) {
+      // Use setTimeout to ensure router is ready
+      const timer = setTimeout(() => {
+        router.replace("/");
+      }, 100);
+      return () => clearTimeout(timer);
+    }
+  }, [base64, router]);
+
+  if (!base64) {
+    return null; // Show nothing while redirecting
+  }
+
+  return (
+    <TouchableOpacity
+      style={styles.container}
+      onPress={handleScreenTap}
+      activeOpacity={0.9}
+    >
+      {isListening ? (
+        <AnimatedGlow preset={rainbow}>
+          <Image
+            source={{ uri: editedImage || base64 }}
+            contentFit="contain"
+            style={{ width: 350, aspectRatio: 1, zIndex: -4 }}
+          />
+        </AnimatedGlow>
+      ) : isEditing ? (
+        <AnimatedGlow preset={intelligence}>
+          <Image
+            source={{ uri: editedImage || base64 }}
+            contentFit="contain"
+            style={{ width: 350, aspectRatio: 1, zIndex: -4 }}
+          />
+        </AnimatedGlow>
+      ) : (
+        <Image
+          source={{ uri: editedImage || base64 }}
+          contentFit="contain"
+          style={{ width: 350, aspectRatio: 1, zIndex: -4 }}
+        />
+      )}
+
+      {!hasStarted && !showInput && !isEditing && (
+        <View style={styles.instructionOverlay}>
+          <Text style={styles.instructionText}>
+            {editedImage
+              ? "Tap anywhere to edit again"
+              : "Tap anywhere to start voice interaction"}
+          </Text>
+        </View>
+      )}
+
+      {isEditing && (
+        <View style={styles.editingOverlay}>
+          <Text style={styles.editingText}>✨ Editing your image...</Text>
+          <Text style={styles.editingSubtext}>This may take a moment</Text>
+        </View>
+      )}
+
+      {isListening && (
+        <View style={styles.listeningOverlay}>
+          <Text style={styles.listeningText}>
+            🎤 Listening until you stop talking...
+          </Text>
+          <Text style={styles.listeningSubtext}>
+            Describe how you want this image to look
+          </Text>
+          <TouchableOpacity
+            style={styles.textFallbackButton}
+            onPress={showTextInput}
+          >
+            <Text style={styles.textFallbackButtonText}>Use Text Instead</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {showInput && (
+        <View style={styles.inputOverlay}>
+          <Text style={styles.inputLabel}>
+            How do you want this image to look?
+          </Text>
+          <TextInput
+            style={styles.textInput}
+            value={inputText}
+            onChangeText={setInputText}
+            placeholder="e.g., vintage, black and white, brighter..."
+            placeholderTextColor="#999"
+            multiline
+            autoFocus
+            onSubmitEditing={handleSubmit}
+          />
+          <View style={styles.buttonContainer}>
+            <TouchableOpacity
+              style={[styles.button, styles.cancelButton]}
+              onPress={() => {
+                setShowInput(false);
+                setInputText("");
+                setHasStarted(false);
+              }}
+            >
+              <Text style={styles.buttonText}>Cancel</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.button, styles.submitButton]}
+              onPress={handleSubmit}
+            >
+              <Text style={styles.buttonText}>Apply Style</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
+    </TouchableOpacity>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: "#000",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  instructionOverlay: {
+    position: "absolute",
+    bottom: 100,
+    left: 20,
+    right: 20,
+    backgroundColor: "rgba(255, 255, 255, 0.1)",
+    padding: 16,
+    borderRadius: 12,
+    alignItems: "center",
+  },
+  instructionText: {
+    color: "#fff",
+    fontSize: 16,
+    textAlign: "center",
+    fontWeight: "500",
+  },
+  listeningOverlay: {
+    position: "absolute",
+    top: 100,
+    left: 20,
+    right: 20,
+    backgroundColor: "rgba(0, 255, 0, 0.2)",
+    padding: 16,
+    borderRadius: 12,
+    alignItems: "center",
+  },
+  listeningText: {
+    color: "#fff",
+    fontSize: 18,
+    textAlign: "center",
+    fontWeight: "600",
+    marginBottom: 4,
+  },
+  listeningSubtext: {
+    color: "#ccc",
+    fontSize: 14,
+    textAlign: "center",
+    marginBottom: 12,
+  },
+  editingOverlay: {
+    position: "absolute",
+    top: 100,
+    left: 20,
+    right: 20,
+    backgroundColor: "rgba(15, 0, 255, 0.2)",
+    padding: 16,
+    borderRadius: 12,
+    alignItems: "center",
+  },
+  editingText: {
+    color: "#fff",
+    fontSize: 18,
+    textAlign: "center",
+    fontWeight: "600",
+    marginBottom: 4,
+  },
+  editingSubtext: {
+    color: "#ccc",
+    fontSize: 14,
+    textAlign: "center",
+  },
+  textFallbackButton: {
+    backgroundColor: "rgba(255, 255, 255, 0.2)",
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 8,
+  },
+  textFallbackButtonText: {
+    color: "#fff",
+    fontSize: 14,
+    fontWeight: "500",
+  },
+  inputOverlay: {
+    position: "absolute",
+    bottom: 50,
+    left: 20,
+    right: 20,
+    backgroundColor: "rgba(0, 0, 0, 0.9)",
+    padding: 20,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.2)",
+  },
+  inputLabel: {
+    color: "#fff",
+    fontSize: 16,
+    fontWeight: "600",
+    marginBottom: 12,
+    textAlign: "center",
+  },
+  textInput: {
+    backgroundColor: "rgba(255, 255, 255, 0.1)",
+    color: "#fff",
+    fontSize: 16,
+    padding: 12,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.3)",
+    minHeight: 80,
+    textAlignVertical: "top",
+    marginBottom: 16,
+  },
+  buttonContainer: {
+    flexDirection: "row",
+    gap: 12,
+  },
+  button: {
+    flex: 1,
+    padding: 12,
+    borderRadius: 8,
+    alignItems: "center",
+  },
+  cancelButton: {
+    backgroundColor: "rgba(255, 255, 255, 0.1)",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.3)",
+  },
+  submitButton: {
+    backgroundColor: "rgba(0, 122, 255, 0.8)",
+  },
+  buttonText: {
+    color: "#fff",
+    fontSize: 16,
+    fontWeight: "600",
+  },
+  errorContainer: {
+    alignItems: "center",
+    padding: 20,
+  },
+  errorText: {
+    color: "#fff",
+    fontSize: 18,
+    fontWeight: "bold",
+    marginBottom: 8,
+  },
+  errorSubtext: {
+    color: "#ccc",
+    fontSize: 14,
+    textAlign: "center",
+  },
+});
