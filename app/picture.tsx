@@ -12,7 +12,7 @@ import AnimatedGlow from "react-native-animated-glow";
 import { rainbow } from "@/effects/rainbow";
 import { intelligence } from "@/effects/intelligence";
 import { useImage } from "../contexts/ImageContext";
-import { useEffect, useCallback, useState } from "react";
+import { useEffect, useCallback, useState, useMemo } from "react";
 import { useFocusEffect } from "@react-navigation/native";
 import {
   ExpoSpeechRecognitionModule,
@@ -28,6 +28,41 @@ export default function Picture() {
   const [hasStarted, setHasStarted] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [editedImage, setEditedImage] = useState<string | null>(null);
+
+  // Example images mapping (same as in index.tsx)
+  const exampleImages = useMemo(
+    () => ({
+      "1": require("../assets/examples/image_1.jpg"),
+      "2": require("../assets/examples/image_2.jpg"),
+      "3": require("../assets/examples/image_3.jpg"),
+      "4": require("../assets/examples/image_4.jpg"),
+      "5": require("../assets/examples/image_5.jpg"),
+      "6": require("../assets/examples/image_6.jpg"),
+      "7": require("../assets/examples/image_7.jpg"),
+      "8": require("../assets/examples/image_8.jpg"),
+      "9": require("../assets/examples/image_9.jpg"),
+      "0": require("../assets/examples/image_10.jpg"),
+    }),
+    []
+  );
+
+  // Determine the image source once and reuse it
+  const imageSource = useMemo(() => {
+    if (editedImage) {
+      return { uri: editedImage };
+    }
+
+    if (base64?.startsWith("example:")) {
+      const exampleKey = base64.split(":")[1];
+      return (
+        exampleImages[exampleKey as keyof typeof exampleImages] || {
+          uri: base64,
+        }
+      );
+    }
+
+    return { uri: base64 };
+  }, [editedImage, base64, exampleImages]);
 
   const startSpeechRecognition = async () => {
     try {
@@ -157,6 +192,9 @@ export default function Picture() {
     setIsEditing(true);
 
     try {
+      // Don't worry about sending invalid things to the API for now
+      const imageData = base64?.replace("data:image/jpeg;base64,", "") || "";
+
       const response = await fetch(
         "https://image-rating.jparkrr.workers.dev/edit",
         {
@@ -166,7 +204,7 @@ export default function Picture() {
             Authorization: `Bearer ${process.env.EXPO_PUBLIC_SHARED_SECRET}`,
           },
           body: JSON.stringify({
-            image: base64?.replace("data:image/jpeg;base64,", "") || "",
+            image: imageData,
             prompt: styleDescription,
           }),
         }
@@ -224,7 +262,7 @@ export default function Picture() {
       {isListening ? (
         <AnimatedGlow preset={rainbow}>
           <Image
-            source={{ uri: editedImage || base64 }}
+            source={imageSource}
             contentFit="contain"
             style={{ width: 350, aspectRatio: 1, zIndex: -4 }}
           />
@@ -232,14 +270,14 @@ export default function Picture() {
       ) : isEditing ? (
         <AnimatedGlow preset={intelligence}>
           <Image
-            source={{ uri: editedImage || base64 }}
+            source={imageSource}
             contentFit="contain"
             style={{ width: 350, aspectRatio: 1, zIndex: -4 }}
           />
         </AnimatedGlow>
       ) : (
         <Image
-          source={{ uri: editedImage || base64 }}
+          source={imageSource}
           contentFit="contain"
           style={{ width: 350, aspectRatio: 1, zIndex: -4 }}
         />

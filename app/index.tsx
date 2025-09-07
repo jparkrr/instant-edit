@@ -1,7 +1,7 @@
 import FontAwesome6 from "@expo/vector-icons/FontAwesome6";
 import { CameraType, CameraView, useCameraPermissions } from "expo-camera";
 import { useRouter } from "expo-router";
-import { useRef, useState } from "react";
+import { useRef, useState, useEffect, useCallback, useMemo } from "react";
 import { Pressable, StyleSheet, Text, View, Platform } from "react-native";
 import { useImage } from "../contexts/ImageContext";
 import { Image } from "expo-image";
@@ -16,6 +16,67 @@ export default function Index() {
   const { setBase64 } = useImage();
   const [glowState, setGlowState] = useState<GlowEvent>("default");
   const isHovered = useRef(false);
+  const [selectedExampleImage, setSelectedExampleImage] = useState<
+    string | null
+  >(null);
+
+  // Example images mapping
+  const exampleImages = useMemo(
+    () => ({
+      "1": require("../assets/examples/image_1.jpg"),
+      "2": require("../assets/examples/image_2.jpg"),
+      "3": require("../assets/examples/image_3.jpg"),
+      "4": require("../assets/examples/image_4.jpg"),
+      "5": require("../assets/examples/image_5.jpg"),
+      "6": require("../assets/examples/image_6.jpg"),
+      "7": require("../assets/examples/image_7.jpg"),
+      "8": require("../assets/examples/image_8.jpg"),
+      "9": require("../assets/examples/image_9.jpg"),
+      "0": require("../assets/examples/image_10.jpg"),
+    }),
+    []
+  );
+
+  // Load example image
+  const loadExampleImage = useCallback(
+    (imageKey: string) => {
+      console.log(`🖼️ Loading example image: ${imageKey}`);
+
+      const imageSource = exampleImages[imageKey as keyof typeof exampleImages];
+      if (!imageSource) {
+        console.log(`❌ No image source found for key: ${imageKey}`);
+        return;
+      }
+
+      console.log(`✅ Found image source for key: ${imageKey}`, imageSource);
+
+      // Use the require result directly - expo-image handles asset resolution
+      setSelectedExampleImage(imageSource);
+
+      // Set a special identifier for the picture screen to detect
+      const exampleId = `example:${imageKey}`;
+      console.log(`📝 Setting base64 to: ${exampleId}`);
+      setBase64(exampleId);
+
+      console.log(`🎯 Example image ${imageKey} loaded successfully`);
+    },
+    [exampleImages, setBase64]
+  );
+
+  // Handle keyboard input
+  useEffect(() => {
+    if (Platform.OS === "web") {
+      const handleKeyPress = (event: KeyboardEvent) => {
+        const key = event.key;
+        if (key >= "0" && key <= "9") {
+          loadExampleImage(key);
+        }
+      };
+
+      window.addEventListener("keydown", handleKeyPress);
+      return () => window.removeEventListener("keydown", handleKeyPress);
+    }
+  }, [loadExampleImage]);
 
   if (!permission) {
     return null;
@@ -66,6 +127,13 @@ export default function Index() {
   }
 
   const takePicture = async () => {
+    // If we have a selected example image, use it directly
+    if (selectedExampleImage) {
+      router.push("/picture");
+      return;
+    }
+
+    // Otherwise, take a photo with the camera
     const photo = await ref.current?.takePictureAsync({ base64: true });
     const prefix = Platform.select({
       default: "data:image/jpg;base64,",
@@ -80,6 +148,45 @@ export default function Index() {
   };
 
   const renderCamera = () => {
+    // If we have a selected example image, show it instead of camera
+    if (selectedExampleImage) {
+      return (
+        <View style={styles.camera}>
+          <Image
+            source={selectedExampleImage}
+            style={styles.exampleImage}
+            contentFit="cover"
+          />
+          <View style={styles.shutterContainer}>
+            <Pressable
+              onPress={() => {
+                setSelectedExampleImage(null);
+                setBase64("");
+              }}
+              style={styles.clearButton}
+            >
+              <Text style={styles.clearButtonText}>Clear</Text>
+            </Pressable>
+            <Pressable onPress={takePicture}>
+              {({ pressed }) => (
+                <View
+                  style={[
+                    styles.shutterBtn,
+                    {
+                      opacity: pressed ? 0.5 : 1,
+                    },
+                  ]}
+                >
+                  <View style={styles.shutterBtnInner} />
+                </View>
+              )}
+            </Pressable>
+            <View style={{ width: 32 }} />
+          </View>
+        </View>
+      );
+    }
+
     return (
       <CameraView
         style={styles.camera}
@@ -111,7 +218,18 @@ export default function Index() {
     );
   };
 
-  return <View style={styles.container}>{renderCamera()}</View>;
+  return (
+    <View style={styles.container}>
+      {renderCamera()}
+      {selectedExampleImage && (
+        <View style={styles.exampleIndicator}>
+          <Text style={styles.exampleIndicatorText}>
+            Example Image Loaded - Press 1-9,0 for other examples
+          </Text>
+        </View>
+      )}
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
@@ -161,6 +279,39 @@ const styles = StyleSheet.create({
     color: "white",
     fontWeight: "bold",
     fontSize: 16,
+    textAlign: "center",
+  },
+  exampleImage: {
+    flex: 1,
+    width: "100%",
+  },
+  clearButton: {
+    backgroundColor: "rgba(255, 255, 255, 0.2)",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.3)",
+  },
+  clearButtonText: {
+    color: "white",
+    fontSize: 14,
+    fontWeight: "500",
+  },
+  exampleIndicator: {
+    position: "absolute",
+    top: 50,
+    left: 20,
+    right: 20,
+    backgroundColor: "rgba(0, 0, 0, 0.7)",
+    padding: 12,
+    borderRadius: 8,
+    alignItems: "center",
+  },
+  exampleIndicatorText: {
+    color: "white",
+    fontSize: 14,
+    fontWeight: "500",
     textAlign: "center",
   },
 });
