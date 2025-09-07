@@ -24,8 +24,8 @@ export default function Picture() {
   const { base64 } = useImage();
   const [showInput, setShowInput] = useState(false);
   const [inputText, setInputText] = useState("");
-  const [isListening, setIsListening] = useState(true);
-  const [hasStarted, setHasStarted] = useState(true);
+  const [isListening, setIsListening] = useState(false);
+  const [hasStarted, setHasStarted] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [editedImage, setEditedImage] = useState<string | null>(null);
 
@@ -139,10 +139,10 @@ export default function Picture() {
       console.log("🔍 useFocusEffect triggered, base64:", !!base64);
 
       // Reset state when screen comes into focus
-      // setShowInput(false);
-      // setInputText("");
-      // setIsListening(false);
-      // setHasStarted(false);
+      setShowInput(false);
+      setInputText("");
+      setIsListening(false);
+      setHasStarted(false);
 
       // Cleanup function when screen loses focus
       return () => {

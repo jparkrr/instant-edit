@@ -2,7 +2,14 @@ import FontAwesome6 from "@expo/vector-icons/FontAwesome6";
 import { CameraType, CameraView, useCameraPermissions } from "expo-camera";
 import { useRouter } from "expo-router";
 import { useRef, useState, useEffect, useCallback, useMemo } from "react";
-import { Pressable, StyleSheet, Text, View, Platform } from "react-native";
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  Platform,
+  ScrollView,
+} from "react-native";
 import { useImage } from "../contexts/ImageContext";
 import { Image } from "expo-image";
 import AnimatedGlow, { type GlowEvent } from "react-native-animated-glow";
@@ -62,6 +69,35 @@ export default function Index() {
     },
     [exampleImages, setBase64]
   );
+
+  // Render thumbnail gallery
+  const renderThumbnailGallery = () => {
+    if (selectedExampleImage) return null;
+
+    return (
+      <View style={styles.thumbnailContainer}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.thumbnailScrollContent}
+        >
+          {Object.entries(exampleImages).map(([key, imageSource]) => (
+            <Pressable
+              key={key}
+              onPress={() => loadExampleImage(key)}
+              style={styles.thumbnailWrapper}
+            >
+              <Image
+                source={imageSource}
+                style={styles.thumbnail}
+                contentFit="cover"
+              />
+            </Pressable>
+          ))}
+        </ScrollView>
+      </View>
+    );
+  };
 
   // Handle keyboard input
   useEffect(() => {
@@ -222,7 +258,12 @@ export default function Index() {
     );
   };
 
-  return <View style={styles.container}>{renderCamera()}</View>;
+  return (
+    <View style={styles.container}>
+      {renderThumbnailGallery()}
+      {renderCamera()}
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
@@ -306,5 +347,28 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "500",
     textAlign: "center",
+  },
+  thumbnailContainer: {
+    position: "absolute",
+    top: Platform.select({ ios: 60, android: 40, web: 20 }),
+    left: 0,
+    right: 0,
+    zIndex: 10,
+    backgroundColor: "rgba(0, 0, 0, 0.3)",
+    paddingVertical: 8,
+  },
+  thumbnailScrollContent: {
+    paddingHorizontal: 16,
+    gap: 12,
+  },
+  thumbnailWrapper: {
+    alignItems: "center",
+  },
+  thumbnail: {
+    width: 60,
+    height: 60,
+    borderRadius: 8,
+    borderWidth: 2,
+    borderColor: "rgba(255, 255, 255, 0.3)",
   },
 });
