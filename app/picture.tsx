@@ -9,8 +9,8 @@ import {
   Alert,
 } from "react-native";
 import AnimatedGlow from "react-native-animated-glow";
-import { rainbow } from "@/effects/rainbow";
 import { intelligence } from "@/effects/intelligence";
+import { listening } from "@/effects/listening";
 import { useImage } from "../contexts/ImageContext";
 import { useEffect, useCallback, useState, useMemo } from "react";
 import { useFocusEffect } from "@react-navigation/native";
@@ -24,8 +24,8 @@ export default function Picture() {
   const { base64 } = useImage();
   const [showInput, setShowInput] = useState(false);
   const [inputText, setInputText] = useState("");
-  const [isListening, setIsListening] = useState(false);
-  const [hasStarted, setHasStarted] = useState(false);
+  const [isListening, setIsListening] = useState(true);
+  const [hasStarted, setHasStarted] = useState(true);
   const [isEditing, setIsEditing] = useState(false);
   const [editedImage, setEditedImage] = useState<string | null>(null);
 
@@ -139,10 +139,10 @@ export default function Picture() {
       console.log("🔍 useFocusEffect triggered, base64:", !!base64);
 
       // Reset state when screen comes into focus
-      setShowInput(false);
-      setInputText("");
-      setIsListening(false);
-      setHasStarted(false);
+      // setShowInput(false);
+      // setInputText("");
+      // setIsListening(false);
+      // setHasStarted(false);
 
       // Cleanup function when screen loses focus
       return () => {
@@ -260,26 +260,52 @@ export default function Picture() {
       activeOpacity={0.9}
     >
       {isListening ? (
-        <AnimatedGlow preset={rainbow}>
+        <>
+          <AnimatedGlow
+            preset={listening}
+            style={{ zIndex: 1, width: "100%", flex: 1 }}
+          >
+            <View />
+          </AnimatedGlow>
           <Image
             source={imageSource}
             contentFit="contain"
-            style={{ width: 350, aspectRatio: 1, zIndex: -4 }}
+            style={{
+              position: "absolute",
+              top: 0,
+              left: 0,
+              width: "100%",
+              height: "100%",
+              zIndex: -4,
+            }}
           />
-        </AnimatedGlow>
+        </>
       ) : isEditing ? (
-        <AnimatedGlow preset={intelligence}>
+        <>
+          <AnimatedGlow
+            preset={intelligence}
+            style={{ zIndex: 1, width: "100%", flex: 1 }}
+          >
+            <View />
+          </AnimatedGlow>
           <Image
             source={imageSource}
             contentFit="contain"
-            style={{ width: 350, aspectRatio: 1, zIndex: -4 }}
+            style={{
+              position: "absolute",
+              top: 0,
+              left: 0,
+              width: "100%",
+              height: "100%",
+              zIndex: -4,
+            }}
           />
-        </AnimatedGlow>
+        </>
       ) : (
         <Image
           source={imageSource}
           contentFit="contain"
-          style={{ width: 350, aspectRatio: 1, zIndex: -4 }}
+          style={{ width: "100%", aspectRatio: 1, zIndex: -4 }}
         />
       )}
 
@@ -296,14 +322,16 @@ export default function Picture() {
       {isEditing && (
         <View style={styles.editingOverlay}>
           <Text style={styles.editingText}>✨ Editing your image...</Text>
-          <Text style={styles.editingSubtext}>This may take a moment</Text>
+          <Text style={styles.editingSubtext}>
+            This will take a few seconds
+          </Text>
         </View>
       )}
 
       {isListening && (
         <View style={styles.listeningOverlay}>
           <Text style={styles.listeningText}>
-            🎤 Listening until you stop talking...
+            Listening until you stop talking
           </Text>
           <Text style={styles.listeningSubtext}>
             Describe how you want this image to look
@@ -352,6 +380,18 @@ export default function Picture() {
           </View>
         </View>
       )}
+
+      {/* Back button */}
+      <TouchableOpacity
+        style={styles.backButton}
+        onPress={() => router.back()}
+        activeOpacity={0.7}
+      >
+        <Image
+          source={require("../assets/icon-1024.png")}
+          style={styles.backButtonIcon}
+        />
+      </TouchableOpacity>
     </TouchableOpacity>
   );
 }
@@ -359,6 +399,7 @@ export default function Picture() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    width: "100%",
     backgroundColor: "#000",
     alignItems: "center",
     justifyContent: "center",
@@ -368,26 +409,28 @@ const styles = StyleSheet.create({
     bottom: 100,
     left: 20,
     right: 20,
-    backgroundColor: "rgba(255, 255, 255, 0.1)",
+    backgroundColor: "rgba(0, 0, 0, 0.4)",
     padding: 16,
     borderRadius: 12,
     alignItems: "center",
   },
   instructionText: {
     color: "#fff",
-    fontSize: 16,
+    fontSize: 20,
     textAlign: "center",
     fontWeight: "500",
   },
   listeningOverlay: {
     position: "absolute",
     top: 100,
-    left: 20,
-    right: 20,
-    backgroundColor: "rgba(0, 255, 0, 0.2)",
+    left: "auto",
+    right: "auto",
+    width: 300,
+    backgroundColor: "rgba(11, 99, 11, 0.72)",
     padding: 16,
     borderRadius: 12,
     alignItems: "center",
+    zIndex: 10,
   },
   listeningText: {
     color: "#fff",
@@ -397,7 +440,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   listeningSubtext: {
-    color: "#ccc",
+    color: "#fff",
     fontSize: 14,
     textAlign: "center",
     marginBottom: 12,
@@ -405,9 +448,10 @@ const styles = StyleSheet.create({
   editingOverlay: {
     position: "absolute",
     top: 100,
-    left: 20,
-    right: 20,
-    backgroundColor: "rgba(15, 0, 255, 0.2)",
+    left: "auto",
+    right: "auto",
+    width: 300,
+    backgroundColor: "rgba(10, 0, 149, 0.72)",
     padding: 16,
     borderRadius: 12,
     alignItems: "center",
@@ -420,7 +464,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   editingSubtext: {
-    color: "#ccc",
+    color: "#fff",
     fontSize: 14,
     textAlign: "center",
   },
@@ -502,5 +546,19 @@ const styles = StyleSheet.create({
     color: "#ccc",
     fontSize: 14,
     textAlign: "center",
+  },
+  backButton: {
+    position: "absolute",
+    bottom: 40,
+    left: 40,
+    width: 70,
+    height: 70,
+    alignItems: "center",
+    justifyContent: "center",
+    zIndex: 10,
+  },
+  backButtonIcon: {
+    width: 70,
+    height: 70,
   },
 });

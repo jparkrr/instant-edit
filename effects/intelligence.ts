@@ -12,7 +12,7 @@ export const intelligence: PresetConfig = {
       name: "default",
       preset: {
         cornerRadius: 50,
-        backgroundColor: "#000",
+        backgroundColor: "transparent",
         animationSpeed: 1,
         glowLayers: [
           {

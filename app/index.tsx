@@ -210,26 +210,19 @@ export default function Index() {
               </View>
             )}
           </Pressable>
-          <Pressable onPress={toggleFacing}>
-            <FontAwesome6 name="rotate-left" size={32} color="white" />
-          </Pressable>
+          {Platform.OS === "web" ? (
+            <View />
+          ) : (
+            <Pressable onPress={toggleFacing}>
+              <FontAwesome6 name="rotate-left" size={32} color="white" />
+            </Pressable>
+          )}
         </View>
       </CameraView>
     );
   };
 
-  return (
-    <View style={styles.container}>
-      {renderCamera()}
-      {selectedExampleImage && (
-        <View style={styles.exampleIndicator}>
-          <Text style={styles.exampleIndicatorText}>
-            Example Image Loaded - Press 1-9,0 for other examples
-          </Text>
-        </View>
-      )}
-    </View>
-  );
+  return <View style={styles.container}>{renderCamera()}</View>;
 }
 
 const styles = StyleSheet.create({
