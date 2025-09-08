@@ -305,7 +305,7 @@ export default function Picture() {
         <Image
           source={imageSource}
           contentFit="contain"
-          style={{ width: "100%", aspectRatio: 1, zIndex: -4 }}
+          style={{ width: "100%", height: "100%", zIndex: -4 }}
         />
       )}
 
@@ -406,7 +406,7 @@ const styles = StyleSheet.create({
   },
   instructionOverlay: {
     position: "absolute",
-    bottom: 100,
+    bottom: 150,
     left: 20,
     right: 20,
     backgroundColor: "rgba(0, 0, 0, 0.4)",

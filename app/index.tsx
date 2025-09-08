@@ -33,7 +33,7 @@ export default function Index() {
       "1": require("../assets/examples/image_1.jpg"),
       "2": require("../assets/examples/image_2.jpg"),
       "3": require("../assets/examples/image_3.jpg"),
-      "4": require("../assets/examples/image_4.jpg"),
+      "4": require("../assets/examples/image_4.jpg"), // zImage-input-2025-09-07T19:08:09.214Z
       "5": require("../assets/examples/image_5.jpg"),
       "6": require("../assets/examples/image_6.jpg"),
       "7": require("../assets/examples/image_7.jpg"),
@@ -275,7 +275,7 @@ const styles = StyleSheet.create({
   },
   camera: {
     flex: 1,
-    width: Platform.select({ web: "80%", default: "100%" }),
+    width: Platform.select({ web: "100%", default: "100%" }),
   },
   shutterContainer: {
     position: "absolute",
