@@ -7,6 +7,7 @@ import {
   Text,
   TextInput,
   Alert,
+  Platform,
 } from "react-native";
 import AnimatedGlow from "react-native-animated-glow";
 import { intelligence } from "@/effects/intelligence";
@@ -18,6 +19,9 @@ import {
   ExpoSpeechRecognitionModule,
   useSpeechRecognitionEvent,
 } from "expo-speech-recognition";
+// expo-sharing will be dynamically imported for native platforms
+
+// No need for additional TypeScript declarations - using built-in ShareData interface
 
 export default function Picture() {
   const router = useRouter();
@@ -114,8 +118,12 @@ export default function Picture() {
 
   const handleScreenTap = () => {
     if (!hasStarted && !showInput && !isEditing && (base64 || editedImage)) {
-      setHasStarted(true);
-      startSpeechRecognition();
+      if (editedImage) {
+        handleShare();
+      } else {
+        setHasStarted(true);
+        startSpeechRecognition();
+      }
     }
   };
 
@@ -185,6 +193,101 @@ export default function Picture() {
     // Show text input as fallback on error
     setShowInput(true);
   });
+
+  const handleShare = async () => {
+    try {
+      const imageToShare = editedImage || base64;
+      if (!imageToShare) {
+        Alert.alert("No Image", "No image available to share.", [
+          { text: "OK" },
+        ]);
+        return;
+      }
+
+      if (Platform.OS === "web") {
+        // Use native Web Share API on web
+        if (navigator.share && imageToShare.startsWith("data:")) {
+          // Convert base64 to File object for web sharing
+          const response = await fetch(imageToShare);
+          const blob = await response.blob();
+          const webFile = new globalThis.File(
+            [blob],
+            `shared_image_${Date.now()}.jpg`,
+            {
+              type: "image/jpeg",
+            }
+          );
+
+          await navigator.share({
+            files: [webFile],
+          });
+        } else {
+          Alert.alert(
+            "Sharing Not Available",
+            "Sharing is not supported in this browser.",
+            [{ text: "OK" }]
+          );
+        }
+      } else {
+        // Dynamically import expo-sharing for native platforms
+        const Sharing = await import("expo-sharing");
+
+        const isAvailable = await Sharing.isAvailableAsync();
+        if (!isAvailable) {
+          Alert.alert(
+            "Sharing Not Available",
+            "Sharing is not available on this device.",
+            [{ text: "OK" }]
+          );
+          return;
+        }
+
+        // For data URIs, we need to convert them to a file first
+        if (imageToShare.startsWith("data:")) {
+          // Dynamically import expo-file-system only for native platforms
+          const { Paths, File } = await import("expo-file-system");
+
+          // Create a temporary file from the base64 data
+          const filename = `shared_image_${Date.now()}.jpg`;
+          const file = new File(Paths.cache, filename);
+
+          // Remove the data URL prefix and get the base64 data
+          const base64Data = imageToShare.replace(
+            /^data:image\/[a-z]+;base64,/,
+            ""
+          );
+
+          // Convert base64 to binary data and write to file
+          const binaryData = atob(base64Data);
+          const bytes = new Uint8Array(binaryData.length);
+          for (let i = 0; i < binaryData.length; i++) {
+            bytes[i] = binaryData.charCodeAt(i);
+          }
+
+          file.create();
+          await file.write(bytes);
+
+          await Sharing.shareAsync(file.uri, {
+            mimeType: "image/jpeg",
+            dialogTitle: "Share your edited image",
+          });
+        } else {
+          // For regular URIs, share directly
+          await Sharing.shareAsync(imageToShare, {
+            mimeType: "image/jpeg",
+            dialogTitle: "Share your image",
+          });
+        }
+      }
+    } catch (error) {
+      console.error("Error sharing image:", error);
+      Alert.alert(
+        "Share Failed",
+        "Sorry, there was an error sharing your image. Please try again.",
+        [{ text: "OK" }]
+      );
+    }
+  };
 
   const handleImageStyleRequest = async (styleDescription: string) => {
     console.log("Processing image style request:", styleDescription);
@@ -313,7 +416,7 @@ export default function Picture() {
         <View style={styles.instructionOverlay}>
           <Text style={styles.instructionText}>
             {editedImage
-              ? "Tap anywhere to edit again"
+              ? "Tap anywhere to share"
               : "Tap anywhere to start voice interaction"}
           </Text>
         </View>
